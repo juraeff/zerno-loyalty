@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru"><meta charset="UTF-8"><title>Зерно • Касса</title>
+<link rel="stylesheet" href="/style.css">
+<style>body{max-width:945px;padding:35px}#queue{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px}input{margin:0}form button{white-space:nowrap}article{align-self:start}</style>
+<header><strong>◒ Зерно / Касса</strong><button onclick="update()">Обновить заказы ↻</button></header>
+<form class="spread"><input aria-label="Код" placeholder="Код карты покупателя" maxlength="9" id="code">
+<button class="dark">Найти по коду</button><button type="button" onclick="code.value='';update()">Все заказы</button></form>
+<p id="error" role="status"></p><section id="queue"></section>
+<script>
+const key=location.hash.slice(1)||sessionStorage.staff;
+history.replaceState(null,'','/cash');
+if(key)sessionStorage.staff=key;
+const code=document.getElementById('code');
+let busy=false,lookup='';
+document.querySelector('form').onsubmit=e=>{
+ e.preventDefault();update('lookup',{code:code.value.replaceAll(' ','')});
+};
+async function update(op='queue',payload={}){
+ if(busy)return;
+ busy=true;
+ try{
+  const res=await fetch('/api/'+op,{method:'POST',headers:{'X-Session':key||'','Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const result=await res.json();
+  if(result.error)throw Error(result.error);
+  document.getElementById('error').textContent=op==='lookup'?'Результат по карте':'';
+  document.getElementById('queue').innerHTML=result.orders.map(o=>{
+   const list=JSON.parse(o.items).map((q,i)=>q?'<p>'+q+' × '+result.menu[i][0]+' · '+q*result.menu[i][2]+' ₽</p>':'').join('');
+   const pending=o.status==='new';
+   return '<article class="paper"><div class="spread"><h2>Заказ № '+o.id+'</h2><span class="tag">'+(pending?'К оплате':'Готовим')+'</span></div><small>'+
+    result.shops[o.shop]+'</small><div class="rule"></div>'+list+'<small>Списать баллов · '+o.spend+'</small><h2>Итого '+(o.amount-o.spend)+' ₽</h2>'+
+    '<button class="wide '+(pending?'hot':'dark')+'" onclick="update(\''+(pending?'pay':'ready')+'\',{id:'+o.id+'})">'+(pending?'Подтвердить оплату':'Заказ готов')+'</button></article>';
+  }).join('')||'<p class="paper">Нет активных заказов</p>';
+ }catch(e){document.getElementById('error').textContent=e.message}
+ finally{busy=false}
+}
+update();
+setInterval(()=>{if(!code.value)update()},8000);
+</script></html>

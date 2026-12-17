@@ -1,0 +1,11 @@
+data/
+build/
+__pycache__/
+.venv/
+*.key
+*.jks
+*.apk
+*.db*
+*.local
+*.log
+.env
